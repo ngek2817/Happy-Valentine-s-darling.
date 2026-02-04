@@ -1,0 +1,342 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="utf-8" />
+<title>Wanna be my Valentine's darling</title>
+<style>
+:root{
+  --pink-1: #ffd6e0;   /* light background */
+  --pink-2: #ff2b86;   /* accent */
+  --pink-3: #ff6f9a;
+  --accent-white: #ffffff;
+  --text-dark: #3b0d16; /* stronger contrast */
+  --toast-text: #a1004a;
+}
+
+/* Layout */
+html,body { height:100%; }
+body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 100vh;
+  justify-content: flex-start;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+  background-color: var(--pink-1);
+  margin: 0;
+  padding-top: 50px;
+  color: var(--text-dark);
+}
+
+/* Title */
+h2 {
+  margin: 0 0 28px 0;
+  font-size: clamp(1.25rem, 3vw, 1.75rem);
+  text-align: center;
+  line-height: 1.1;
+}
+
+/* Buttons area */
+#buttons {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  padding: 10px;
+}
+
+/* Buttons */
+button {
+  font-size: clamp(18px, 2.6vw, 22px);
+  padding: 12px 20px;
+  margin: 10px;
+  cursor: pointer;
+  border-radius: 8px;
+  border: none;
+  color: var(--accent-white);
+  transition: transform 180ms ease, box-shadow 180ms ease;
+  box-shadow: 0 6px 14px rgba(0,0,0,0.08);
+  position: relative;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button:focus {
+  outline: none;
+}
+button:focus-visible {
+  box-shadow: 0 0 0 4px rgba(255,43,134,0.15), 0 6px 14px rgba(0,0,0,0.08);
+  transform: translateY(-2px);
+}
+
+/* specific buttons */
+#yes { background-color: var(--pink-2); }
+#no { background-color: #ff6666; }
+
+/* message shown when yes clicked */
+#letter {
+  display: none;
+  margin-top: 20px;
+  font-size: clamp(16px, 2.2vw, 20px);
+  color: var(--pink-2);
+  line-height: 1.4;
+  text-align: center;
+}
+
+/* from text */
+#from {
+  display: none;
+  margin-top: 10px;
+  font-size: clamp(14px, 1.8vw, 18px);
+  font-style: italic;
+  color: var(--pink-3);
+  text-align: center;
+}
+
+/* small unobtrusive toast near the No button */
+#no-toast {
+  position: absolute;
+  top: -40px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(255,255,255,0.96);
+  color: var(--toast-text);
+  padding: 6px 10px;
+  border-radius: 12px;
+  font-size: 14px;
+  box-shadow: 0 6px 12px rgba(0,0,0,0.08);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 180ms ease, transform 180ms ease;
+  white-space: nowrap;
+}
+
+/* hearts animation that appears on success */
+.heart {
+  position: fixed;
+  width: 18px;
+  height: 18px;
+  transform: translate(-50%, -50%) rotate(-45deg) scale(0.9);
+  background: var(--pink-2);
+  opacity: 0;
+  border-radius: 3px;
+  z-index: 2000;
+  animation: floatUp 1200ms cubic-bezier(.2,.8,.2,1) forwards;
+}
+.heart::before,
+.heart::after {
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  background: var(--pink-2);
+  border-radius: 50%;
+  top: -9px;
+  left: 0;
+}
+.heart::after {
+  left: -9px;
+  top: 0;
+}
+
+@keyframes floatUp {
+  0% { transform: translate(-50%, -50%) rotate(-45deg) scale(0.6); opacity: 1; }
+  100% { transform: translate(var(--dx), var(--dy)) rotate(-20deg) scale(1); opacity: 0; }
+}
+
+/* small responsive tweaks */
+@media (max-width:420px){
+  #buttons { gap: 10px; padding: 6px; }
+  button { padding: 10px 14px; }
+}
+
+/* Respect user preference for reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .heart { animation: none; opacity: 0 !important; }
+  button { transition: none !important; }
+  #no-toast { transition: none !important; }
+}
+</style>
+</head>
+<body>
+
+<h2 id="title">Wanna be my Valentine's darling 💘</h2>
+
+<div id="buttons" aria-hidden="false">
+  <button id="yes" aria-label="Yes, I will be your Valentine" role="button">Yes 💕</button>
+  <button id="no" aria-label="No, thanks" role="button">No 😅</button>
+
+  <div id="no-toast" aria-live="polite" aria-atomic="true" aria-hidden="true">You sure?</div>
+</div>
+
+<div id="letter" role="status" aria-live="polite" aria-describedby="from">
+  Thank you for clicking Yes 🫶<br>
+  I just want to tell you…<br>
+  I love you so much 😙
+</div>
+
+<div id="from">From, Denny</div>
+
+<script>
+/* Behavior summary:
+ - Yes: hide buttons, reveal letter + hearts (unless user prefers reduced motion).
+ - No: playful dodge on pointerenter/pointerdown; unobtrusive toast is announced via aria-live.
+ - Movement constrained to viewport. Keyboard users keep normal activation behavior.
+*/
+
+const yesBtn = document.getElementById('yes');
+const noBtn = document.getElementById('no');
+const letter = document.getElementById('letter');
+const from = document.getElementById('from');
+const noToast = document.getElementById('no-toast');
+let noHoverCount = 0;
+let lastTransform = {x:0, y:0};
+
+const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* Utility: get random integer in range [min, max] */
+function randInt(min,max){ return Math.floor(Math.random()*(max-min+1))+min; }
+
+/* Constrain a position to viewport with margins */
+function constrainPos(left, top, w, h) {
+  const marginTop = 80; // leave title area free
+  const margin = 8;
+  const maxLeft = Math.max(margin, window.innerWidth - w - margin);
+  const maxTop = Math.max(marginTop, window.innerHeight - h - marginTop);
+  const nx = Math.max(margin, Math.min(left, maxLeft));
+  const ny = Math.max(marginTop, Math.min(top, window.innerHeight - h - margin));
+  return {left: nx, top: ny};
+}
+
+/* Move the "No" button via translate so it remains visually inside viewport */
+function moveNoButton(range){
+  const rect = noBtn.getBoundingClientRect();
+  const btnW = rect.width;
+  const btnH = rect.height;
+
+  // choose a random target around current rect
+  const targetLeft = rect.left + randInt(-range, range);
+  const targetTop = rect.top + randInt(-range/1.6, range/1.2);
+
+  const constrained = constrainPos(targetLeft, targetTop, btnW, btnH);
+
+  const dx = constrained.left - rect.left;
+  const dy = constrained.top - rect.top;
+
+  lastTransform.x += dx;
+  lastTransform.y += dy;
+
+  // Smooth transform
+  noBtn.style.transition = 'transform 220ms ease';
+  noBtn.style.transform = `translate(${lastTransform.x}px, ${lastTransform.y}px)`;
+}
+
+/* Show a brief toast above the No button */
+let toastTimer = null;
+function showNoToast(text){
+  noToast.textContent = text;
+  noToast.style.opacity = '1';
+  noToast.style.transform = 'translateX(-50%) translateY(-6px)';
+  noToast.setAttribute('aria-hidden','false');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=> {
+    noToast.style.opacity = '0';
+    noToast.style.transform = 'translateX(-50%) translateY(0)';
+    noToast.setAttribute('aria-hidden','true');
+  }, 1000);
+}
+
+/* Event: user clicks Yes */
+function showLetter(){
+  // hide buttons, reveal letter and sender
+  const buttons = document.getElementById('buttons');
+  if(buttons) buttons.style.display = 'none';
+  letter.style.display = 'block';
+  from.style.display = 'block';
+
+  // small hearts animation (skip if user prefers reduced motion)
+  if(!prefersReducedMotion) spawnHearts(10);
+}
+
+/* Create hearts that float upward from near the yes button */
+function spawnHearts(n){
+  for(let i=0;i<n;i++){
+    const h = document.createElement('div');
+    h.className = 'heart';
+    const dx = (randInt(-120,120)) + 'px';
+    const dy = (randInt(-200,-80)) + 'px';
+    h.style.setProperty('--dx', dx);
+    h.style.setProperty('--dy', dy);
+    const yesRect = yesBtn.getBoundingClientRect();
+    h.style.left = (yesRect.left + yesRect.width/2 + randInt(-20,20)) + 'px';
+    h.style.top = (yesRect.top + yesRect.height/2 + randInt(-20,20)) + 'px';
+    document.body.appendChild(h);
+    // remove after animation finishes (safe default)
+    setTimeout(()=> {
+      if(h && h.parentNode) h.parentNode.removeChild(h);
+    }, prefersReducedMotion ? 0 : 1400);
+  }
+}
+
+/* No button behavior: pointerenter (desktop) or pointerdown (touch) moves it; after several tries increase distance. */
+function handleNoPointerEnter(e){
+  // If keyboard focus (Tab -> focus-visible) triggered pointerenter-like behavior, don't make it impossible for keyboard users.
+  if(e.pointerType === 'keyboard') return;
+
+  noHoverCount++;
+  if(noHoverCount === 1) showNoToast('You sure?');
+  else if(noHoverCount === 2) showNoToast('Really?');
+  else showNoToast('Hmm, think again 😏');
+
+  const range = noHoverCount < 3 ? 60 : Math.min(220, 60 + (noHoverCount-2)*40);
+  moveNoButton(range);
+
+  // briefly remove from tab order so keyboard focus doesn't immediately land on the moved button
+  noBtn.setAttribute('tabindex','-1');
+  setTimeout(()=> noBtn.setAttribute('tabindex','0'), 900);
+}
+
+/* For touch users: pointerdown with touch will nudge the button a bit */
+function handleNoPointerDown(e){
+  if(e.pointerType === 'touch') {
+    noHoverCount++;
+    moveNoButton(60);
+  }
+}
+
+/* Replace alert-style responses when clicked */
+function handleNoClick(e){
+  showNoToast("I knew you'd hesitate 😉");
+  // a small playful move so the button doesn't feel static
+  moveNoButton(80);
+}
+
+/* Click yes */
+yesBtn.addEventListener('click', showLetter);
+
+/* Pointer events for No button */
+noBtn.addEventListener('pointerenter', handleNoPointerEnter);
+noBtn.addEventListener('pointerdown', handleNoPointerDown);
+noBtn.addEventListener('click', handleNoClick);
+
+/* Keyboard accessibility: Enter/Space activates focused button (native for <button>, but we keep consistent behavior) */
+[yesBtn, noBtn].forEach(btn => {
+  btn.addEventListener('keydown', (ev) => {
+    if(ev.key === 'Enter' || ev.key === ' ') {
+      ev.preventDefault();
+      btn.click();
+    }
+  });
+});
+
+/* If window resizes drastically, reset the no button so it doesn't fly off-screen */
+window.addEventListener('resize', () => {
+  lastTransform = {x:0, y:0};
+  noBtn.style.transform = '';
+  noBtn.style.transition = 'transform 200ms ease';
+});
+</script>
+</body>
+</html>
